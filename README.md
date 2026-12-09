@@ -21,11 +21,19 @@ weather-cli/
 ├── requirements.txt
 ├── .gitignore
 ├── main.py
+├── REPORT_DEBUGGING.md
+├── REPORT_PROFILING.md
+├── debug/
+│   ├── closure_4_buggy.py
+│   └── closure_4_fixed.py
+├── profiling/
+│   └── profile_project.py
 ├── data/
 │   └── input.txt
 ├── src/
 │   └── weathercli/
 │       ├── __init__.py
+│       ├── logger.py
 │       ├── factories/
 │       │   ├── __init__.py
 │       │   └── transformers.py
@@ -91,7 +99,7 @@ python main.py -i data/input.txt --mode stats --min-mm 15
 | `--input` | `-i`    | str          | да           | -                   | путь к входному файлу |
 | `--output` | `-o`    | str          | нет          | `data/output.<ext>` | путь к выходному файлу |
 | `--mode` | `-m`    | str, choices | нет          | `process`           | режим: `process`, `analyze`, `stats` |
-| `--verbose` | `-v`    | флаг         | нет          | False               | подробный вывод |
+| `--verbose` | `-v`    | флаг         | нет          | False               | уровень DEBUG в консоли |
 | `--help` | `-h`    | -            | -            | -                   | справка |
 | `--min-mm` | -       | float        | нет          | None                | оставить значения не менее N |
 | `--reference` | -       | float        | нет          | None                | вычесть эталонное давление |
@@ -102,6 +110,42 @@ python main.py -i data/input.txt --mode stats --min-mm 15
 Показатели `stats`: количество значений, минимум и максимум, среднее, число уникальных значений.
 
 Если ни один фильтр не задан, выводится предупреждение и данные остаются без изменений.
+
+## Логирование
+
+Все сообщения идут через модуль `logging` (`src/weathercli/logger.py`, функция `setup_logging`). Вывод одновременно в консоль (stderr) и в файл `data/app.log` (режим дозаписи `a`). Формат: `[YYYY-MM-DD HH:MM:SS] [LEVEL] сообщение`.
+
+| Уровень | Что пишется |
+|---------|-------------|
+| DEBUG | аргументы запуска, шаги конвейера, вызовы преобразователей (`log_calls`) |
+| INFO | загрузка/сохранение файла, число значений, завершение работы |
+| WARNING | пустой файл, не заданы фильтры |
+| ERROR | ошибки чтения/записи/формата (с кодом выхода) |
+
+Без `-v` в консоли видны INFO, WARNING, ERROR; с `-v` / `--verbose` — также DEBUG. В файл всегда пишется всё, включая DEBUG. Результаты работы режимов (`Размер данных`, статистика, `Результат сохранён`) выводятся через `print` в `main.py` как пользовательский вывод.
+
+## Отладка
+
+Отладочные материалы лежат в `debug/`:`closure_4_fixed.py` (исправленный). Отчёт — `REPORT_DEBUGGING.md`.
+
+- VS Code / PyCharm: открыть файл, поставить точку останова слева от номера строки, запустить отладку (F5 / Shift+F9), идти по коду через Step Over (F10) и Step Into (F11), значения смотреть в панели Variables.
+- Без IDE: вставить `import pdb; pdb.set_trace()` и запустить `python debug/closure_4_buggy.py`.
+- Проверка исправлений: `python -m unittest tests.test_closure_4_fixed -v`.
+
+## Профилирование
+
+```
+# cProfile для CLI
+python -m cProfile -s cumulative main.py -i data/input.txt --mode process --to-fahrenheit
+
+# cProfile + timeit на большом наборе (100 000 значений), все три режима
+python profiling/profile_project.py > profiling/results.txt
+
+# timeit для отдельного фильтра
+python -m timeit -s "from src.weathercli.factories import create_rainfall_filter; d=list(range(100000)); f=create_rainfall_filter(10)" "f(d)"
+```
+
+Результаты в `REPORT_PROFILING.md`.
 
 ## Запуск тестов
 
