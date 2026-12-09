@@ -28,10 +28,12 @@ class CliError(Exception):
 def write_log(level: str, message: str) -> None:
     """Дописывает строку в data/app.log."""
     line = f"[{datetime.now():%Y-%m-%d %H:%M:%S}] [{level}] {message}\n"
-
-    LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with open('data\\app.log', "a", encoding="utf-8") as file:
-        file.write(line)
+    try:
+        LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+        with open('data\\app.log', "a", encoding="utf-8") as file:
+            file.write(line)
+    except OSError as exc:
+        print(f"Предупреждение: журнал недоступен: {exc}", file=sys.stderr)
 
 
 def with_logging(transformer: Callable[[List[float]], List[float]]
@@ -151,8 +153,21 @@ def parse_data(text: str) -> List[float]:
     return values
 
 def load_data(path: Path) -> List[float]:
-    """Читает входной файл."""
-    text = path.read_text(encoding="utf-8")
+    """Читает входной файл с проверкой всех ошибок."""
+    if not path.exists():
+        raise CliError(f"файл не найден: {path}", EXIT_READ_ERROR)
+    if path.is_dir():
+        raise CliError(f"путь указывает на папку, а не на файл: {path}",
+                       EXIT_READ_ERROR)
+    try:
+        text = path.read_text(encoding="utf-8")
+    except PermissionError:
+        raise CliError(f"нет прав на чтение файла: {path}", EXIT_READ_ERROR)
+    except UnicodeDecodeError:
+        raise CliError(f"файл не в кодировке utf-8: {path}",
+                       EXIT_FORMAT_ERROR)
+    except OSError as exc:
+        raise CliError(f"не удалось прочитать {path}: {exc}", EXIT_READ_ERROR)
     write_log("INFO", f"Загружен файл: {path} ({len(text)} символов)")
     if not text.strip():
         warn(f"файл пуст: {path}")
@@ -161,9 +176,12 @@ def load_data(path: Path) -> List[float]:
 
 def save_data(path: Path, data: List[float]) -> None:
     """Записывает результат, создавая папку при необходимости."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    content = "".join(f"{value}\n" for value in data)
-    path.write_text(content, encoding="utf-8")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        content = "".join(f"{value}\n" for value in data)
+        path.write_text(content, encoding="utf-8")
+    except OSError as exc:
+        raise CliError(f"не удалось записать {path}: {exc}", EXIT_WRITE_ERROR)
 
 def main(argv: Optional[List[str]] = None) -> int:
     """Точка входа: возвращает код выхода."""
