@@ -51,14 +51,15 @@ weather-cli/
 │   ├── test_factories.py
 │   ├── test_decorators.py
 │   ├── test_analyzers.py
-│   └── test_pipeline.py
+│   ├── test_pipeline.py
+│   └── test_edge_cases.py
 └── examples/
     └── demo_usage.sh
 ```
 
 ## Установка и требования
 
-Python 3.8 или новее, внешних библиотек нет.
+Для работы утилиты нужен Python 3.8 или новее. Для тестирования нужны pytest и coverage.
 
 ```
 git clone https://github.com/SuperPooperKiller/weather-cli.git
@@ -124,14 +125,6 @@ python main.py -i data/input.txt --mode stats --min-mm 15
 
 Без `-v` в консоли видны INFO, WARNING, ERROR; с `-v` / `--verbose` — также DEBUG. В файл всегда пишется всё, включая DEBUG. Результаты работы режимов (`Размер данных`, статистика, `Результат сохранён`) выводятся через `print` в `main.py` как пользовательский вывод.
 
-## Отладка
-
-Отладочные материалы лежат в `debug/`:`closure_4_fixed.py` (исправленный). Отчёт — `REPORT_DEBUGGING.md`.
-
-- VS Code / PyCharm: открыть файл, поставить точку останова слева от номера строки, запустить отладку (F5 / Shift+F9), идти по коду через Step Over (F10) и Step Into (F11), значения смотреть в панели Variables.
-- Без IDE: вставить `import pdb; pdb.set_trace()` и запустить `python debug/closure_4_buggy.py`.
-- Проверка исправлений: `python -m unittest tests.test_closure_4_fixed -v`.
-
 ## Профилирование
 
 ```
@@ -147,10 +140,25 @@ python -m timeit -s "from src.weathercli.factories import create_rainfall_filter
 
 Результаты в `REPORT_PROFILING.md`.
 
-## Запуск тестов
+## Тестирование
 
+ЛР 12, вариант 14. Из корня проекта выполните команды
+
+```bash
+python -m pip install -r requirements.txt
+pytest tests/ -v
 ```
-python -m unittest discover tests -v
+
+В 28 сценариях проверяются фабрики преобразователей, декораторы, анализатор погоды, конвейер и обработка граничных случаев.
+
+## Покрытие кода
+
+```bash
+coverage run -m pytest tests/ -v
+coverage report
+coverage html
 ```
+
+Файл .coveragerc задаёт область измерения src/weathercli. При отдельном прогоне сценариев без pytest покрытие составило 82%. Подробности приведены в [отчёте](REPORT_COVERAGE.md). После выполнения команд HTML-отчёт доступен в htmlcov/index.html.
 
 Усаев Вячеслав, ИТ-1
