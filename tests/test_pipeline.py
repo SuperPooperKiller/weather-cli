@@ -1,28 +1,30 @@
-import unittest
+import pytest
 
-from src.weathercli.factories import (create_celsius_to_fahrenheit,
-                                  create_pressure_normalizer,
-                                  create_rainfall_filter)
-from src.weathercli.pipeline import WeatherPipeline
+from src.weathercli import WeatherPipeline
+from src.weathercli.factories import (
+    create_celsius_to_fahrenheit,
+    create_pressure_normalizer,
+    create_rainfall_filter,
+)
 
 
-class TestWeatherPipeline(unittest.TestCase):
-    def setUp(self):
-        self.transformers = [
-            create_celsius_to_fahrenheit(),
-            create_pressure_normalizer(50),
-            create_rainfall_filter(10),
-        ]
+@pytest.fixture
+def transformers():
+    return [
+        create_celsius_to_fahrenheit(),
+        create_pressure_normalizer(50),
+        create_rainfall_filter(10),
+    ]
 
-    def test_process_result(self):
-        pipeline = WeatherPipeline(self.transformers)
-        result = pipeline.process([0, 10, 20, 30])
-        self.assertEqual(result, [18.0, 36.0])
 
-    def test_len_and_iter(self):
-        pipeline = WeatherPipeline(self.transformers)
-        self.assertEqual(len(pipeline), 3)
-        self.assertEqual([t.__name__ for t in pipeline],
-                         ["celsius_to_fahrenheit", "pressure_normalizer",
-                          "rainfall_filter"])
+def test_process_applies_steps_in_order(transformers):
+    pipeline = WeatherPipeline(transformers)
+    assert pipeline.process([0, 10, 20, 30]) == [18, 36]
 
+
+def test_length_counts_transformers(transformers):
+    assert len(WeatherPipeline(transformers)) == 3
+
+
+def test_iteration_preserves_transformer_order(transformers):
+    assert list(WeatherPipeline(transformers)) == transformers
